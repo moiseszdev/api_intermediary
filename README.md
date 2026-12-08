@@ -5,7 +5,7 @@ API Node.js/TypeScript que preserva o envelope e todos os campos retornados pelo
 ## Executar
 
 1. Copie `.env.example` para `.env` e preencha os valores. O processo não lê `.env` sozinho: injete-o pelo gerenciador de serviços/segredos ou execute `node --env-file=.env ./node_modules/tsx/dist/cli.mjs src/server.ts`.
-2. Gere uma chave de consumidor e configure somente o SHA-256 hexadecimal em `API_KEYS_SHA256` (`node -e "console.log(require('crypto').createHash('sha256').update('SUA_CHAVE').digest('hex'))"`).
+2. Configure usuário, hash Argon2id da senha, segredo JWT, issuer e audience conforme `DEPLOY_LINUX.md`. Nunca grave a senha em texto puro.
 3. Execute `npm install`, `npm test`, `npm run typecheck` e `npm start`.
 4. Swagger da intermediária: `http://localhost:3000/docs`.
 
@@ -14,16 +14,26 @@ Contrato de leitura do parceiro: `docs/API_PARCEIRO.md`. A versão efetivamente 
 Exemplo:
 
 ```http
+POST /auth/login HTTP/1.1
+Host: localhost:3000
+Content-Type: application/json
+
+{"login":"usuario","senha":"senha"}
+```
+
+Use o `accessToken` retornado:
+
+```http
 GET /api/produtos/00A0000001 HTTP/1.1
 Host: localhost:3000
-x-api-key: SUA_CHAVE
+Authorization: Bearer ACCESS_TOKEN
 ```
 
 Estoque é consultado separadamente, somente na empresa `1` e no setor autorizado `00A0000008`. A tabela de preço confirmada é código `01`, identificador `00A000001Q`:
 
 ```http
 GET /api/produtos/00A0000001/estoques?identificadorSetor=00A0000008 HTTP/1.1
-x-api-key: SUA_CHAVE
+Authorization: Bearer ACCESS_TOKEN
 ```
 
 ```json
@@ -45,7 +55,7 @@ O SQLite próprio guarda envelopes, checkpoint e última sincronização. Um lot
 
 O worker está deliberadamente bloqueado até `SYNC_CURSOR_SEMANTICS_CONFIRMED=true`. O Swagger informa filtro estritamente maior e `maiorVersaoRegistro`, mas não garante se esse máximo pertence ao lote limitado, como empates são tratados, nem como evitar saltos sem parâmetro de página. Só confirme após homologação. Começar em uma versão recente não recupera produtos anteriores.
 
-Política: consultas HTTP são sob demanda; o cache é atualizado pelo fluxo incremental, mas não é usado como fallback silencioso quando Bimer/SQL falham. `/status` informa checkpoint; `/health/live`, vida do processo; `/health/ready`, inicialização. `/metrics` e `/status` exigem chave.
+Política: consultas HTTP são sob demanda; o cache é atualizado pelo fluxo incremental, mas não é usado como fallback silencioso quando Bimer/SQL falham. `/status` informa checkpoint; `/health/live`, vida do processo; `/health/ready`, inicialização. `/metrics` e `/status` exigem Bearer. `x-api-key` existe somente como migração opcional, desabilitada por padrão.
 
 ## Segurança e operação
 

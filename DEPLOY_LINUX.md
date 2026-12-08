@@ -30,7 +30,14 @@ STOCK_COMPANY_CODES=1
 STOCK_SECTOR_IDS=00A0000008
 PRICE_TABLE_CODE=01
 PRICE_TABLE_ID=00A000001Q
-API_KEYS_SHA256=HASH_SHA256_DA_CHAVE
+API_AUTH_USERNAME=usuario-api
+API_AUTH_PASSWORD_HASH=HASH_ARGON2ID
+API_JWT_SECRET=SEGREDO_ALEATORIO_COM_PELO_MENOS_32_BYTES
+API_JWT_ISSUER=bimer-api
+API_JWT_AUDIENCE=consumidores-bimer-api
+API_ACCESS_TOKEN_TTL_SECONDS=900
+API_REFRESH_TOKEN_TTL_SECONDS=2592000
+API_LEGACY_API_KEY_ENABLED=false
 STATE_DB_PATH=/app/data/integration.db
 SYNC_INITIAL_CURSOR=
 SYNC_CURSOR_SEMANTICS_CONFIRMED=false
@@ -38,7 +45,35 @@ SYNC_CURSOR_SEMANTICS_CONFIRMED=false
 
 Use `TrustServerCertificate=true` apenas enquanto o SQL Server utilizar certificado autoassinado. O ideal é instalar uma cadeia confiável e usar `false`.
 
-## 2. Gerar e conferir a chave da API
+## 2. Configurar login e tokens
+
+Gere o hash Argon2id sem gravar a senha em texto puro no `.env`:
+
+```bash
+read -s -p 'Senha da API: ' API_PASSWORD; echo
+export API_PASSWORD
+node --input-type=module -e "import argon2 from 'argon2'; console.log(await argon2.hash(process.env.API_PASSWORD,{type:argon2.argon2id}))"
+openssl rand -base64 48
+unset API_PASSWORD
+```
+
+Salve as saídas em `API_AUTH_PASSWORD_HASH` e `API_JWT_SECRET`. Depois de iniciar:
+
+```bash
+tokens=$(curl -fsS -H 'content-type: application/json' -d '{"login":"usuario-api","senha":"SENHA"}' http://127.0.0.1:3000/auth/login)
+ACCESS_TOKEN=$(printf '%s' "$tokens" | jq -r .accessToken)
+REFRESH_TOKEN=$(printf '%s' "$tokens" | jq -r .refreshToken)
+curl -fsS -H "Authorization: Bearer $ACCESS_TOKEN" http://127.0.0.1:3000/status | jq
+curl -fsS -H 'content-type: application/json' -d "{\"refreshToken\":\"$REFRESH_TOKEN\"}" http://127.0.0.1:3000/auth/refresh | jq
+```
+
+Cada refresh invalida o anterior e somente seu hash fica no SQLite. O volume persistente atende uma instância; múltiplas réplicas exigem armazenamento transacional compartilhado.
+
+### Migração temporária de `x-api-key`
+
+O padrão é `API_LEGACY_API_KEY_ENABLED=false`. Numa janela de migração, defina `true` e mantenha `API_KEYS_SHA256`; Bearer e `x-api-key` serão aceitos. Migre os consumidores e volte a `false`. Esse modo é legado e deve ser removido futuramente.
+
+## 2A. Gerar e conferir a chave legada da API
 
 Entre na pasta que contém o `.env`:
 
