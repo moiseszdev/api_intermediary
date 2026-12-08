@@ -16,7 +16,15 @@ const schema = z.object({
   STOCK_SECTOR_IDS: z.string().regex(/^[A-Za-z0-9]{10}(,[A-Za-z0-9]{10})*$/).default('00A0000008'),
   PRICE_TABLE_CODE: z.string().min(1).default('01'),
   PRICE_TABLE_ID: z.string().regex(/^[A-Za-z0-9]{10}$/).default('00A000001Q'),
-  API_KEYS_SHA256: z.string().min(1),
+  API_AUTH_USERNAME: z.string().min(1),
+  API_AUTH_PASSWORD_HASH: z.string().min(1),
+  API_JWT_SECRET: z.string().min(32),
+  API_JWT_ISSUER: z.string().min(1),
+  API_JWT_AUDIENCE: z.string().min(1),
+  API_ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().positive().default(900),
+  API_REFRESH_TOKEN_TTL_SECONDS: z.coerce.number().int().positive().default(2592000),
+  API_LEGACY_API_KEY_ENABLED: bool.default(false),
+  API_KEYS_SHA256: z.string().default(''),
   ALLOWED_ORIGINS: z.string().default(''),
   STATE_DB_PATH: z.string().default('./data/integration.db'),
   SYNC_INITIAL_CURSOR: z.string().regex(/^\d+$/).optional().or(z.literal('')),
@@ -27,4 +35,10 @@ const schema = z.object({
 });
 
 export type Config = z.infer<typeof schema>;
-export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config { return schema.parse(env); }
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const config = schema.parse(env);
+  if (config.API_LEGACY_API_KEY_ENABLED && !config.API_KEYS_SHA256.trim()) {
+    throw new Error('API_KEYS_SHA256 is required when API_LEGACY_API_KEY_ENABLED=true');
+  }
+  return config;
+}
