@@ -44,7 +44,7 @@ export function createOpenApiSpec(c: Config) {
     },
     security: [{ BearerAuth: [] }, ...(c.API_LEGACY_API_KEY_ENABLED ? [{ LegacyApiKey: [] }] : [])],
     paths: {
-      '/auth/login': { post: { tags: ['Autenticação'], summary: 'Autentica o consumidor', security: [], requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['login', 'senha'], properties: { login: { type: 'string' }, senha: { type: 'string', format: 'password' } } } } } }, responses: { 200: { description: 'Tokens emitidos' }, 401: envelopeResponse('Não autorizado'), 429: envelopeResponse('Limite excedido') } } },
+      '/auth/login': { post: { tags: ['Autenticação'], summary: 'Autentica o consumidor', security: [], requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['username', 'password'], properties: { username: { type: 'string' }, password: { type: 'string', format: 'password' } } } } } }, responses: { 200: { description: 'Tokens emitidos' }, 401: envelopeResponse('Não autorizado'), 429: envelopeResponse('Limite excedido') } } },
       '/auth/refresh': { post: { tags: ['Autenticação'], summary: 'Rotaciona o refresh token', security: [], requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['refreshToken'], properties: { refreshToken: { type: 'string' } } } } } }, responses: { 200: { description: 'Tokens renovados' }, 401: envelopeResponse('Não autorizado') } } },
       '/api/clientes': { get: { tags: ['Clientes'], summary: 'Consulta cliente por CPF/CNPJ ou código externo', parameters: [
         { name: 'cpfCnpj', in: 'query', schema: { type: 'string', pattern: '^(?:\\d{11}|\\d{14})$' } },

@@ -32,7 +32,7 @@ PRICE_TABLE_CODE=01
 PRICE_TABLE_ID=00A000001Q
 API_AUTH_USERNAME=usuario-api
 API_AUTH_PASSWORD_HASH=HASH_ARGON2ID
-API_JWT_SECRET=SEGREDO_ALEATORIO_COM_PELO_MENOS_32_BYTES
+API_JWT_SECRET=SEGREDO_ALEATORIO_COM_PELO_MENOS_48_BYTES
 API_JWT_ISSUER=bimer-api
 API_JWT_AUDIENCE=consumidores-bimer-api
 API_ACCESS_TOKEN_TTL_SECONDS=900
@@ -60,7 +60,7 @@ unset API_PASSWORD
 Salve as saídas em `API_AUTH_PASSWORD_HASH` e `API_JWT_SECRET`. Depois de iniciar:
 
 ```bash
-tokens=$(curl -fsS -H 'content-type: application/json' -d '{"login":"usuario-api","senha":"SENHA"}' http://127.0.0.1:3000/auth/login)
+tokens=$(curl -fsS -H 'content-type: application/json' -d '{"username":"usuario-api","password":"SENHA"}' http://127.0.0.1:3000/auth/login)
 ACCESS_TOKEN=$(printf '%s' "$tokens" | jq -r .accessToken)
 REFRESH_TOKEN=$(printf '%s' "$tokens" | jq -r .refreshToken)
 curl -fsS -H "Authorization: Bearer $ACCESS_TOKEN" http://127.0.0.1:3000/status | jq
