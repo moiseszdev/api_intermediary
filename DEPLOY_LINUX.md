@@ -237,15 +237,29 @@ Se o acesso for somente interno, limite a porta no firewall ao IP ou à sub-rede
 
 ### Publicação por Cloudflare Tunnel
 
-Para publicar a API sem abrir uma porta de entrada no firewall, execute `cloudflared` no mesmo servidor da aplicação e configure um hostname público apontando para `http://127.0.0.1:3000`. O Tunnel inicia conexões de saída para a Cloudflare; ele não substitui o JWT da API.
+Para publicar a API sem abrir uma porta de entrada no firewall, o `compose.yaml` executa o `cloudflared` como um segundo serviço na mesma rede Docker da aplicação. O Tunnel inicia conexões de saída para a Cloudflare; ele não substitui o JWT da API.
+
+No painel da Cloudflare, crie um Tunnel gerenciado remotamente, copie somente o token e grave-o no `.env` não versionado do servidor:
+
+```dotenv
+TUNNEL_TOKEN=cole_aqui_o_token_fornecido_pela_cloudflare
+```
+
+No hostname público do Tunnel, configure o serviço de origem como:
+
+```text
+http://bimer-api:3000
+```
+
+Dentro do Compose, `localhost` ou `127.0.0.1` apontaria para o próprio container do `cloudflared`, e não para a API.
 
 Recomendações:
 
 - mantenha `API_LEGACY_API_KEY_ENABLED=false`;
 - mantenha login, refresh e Bearer como autenticação da API;
 - não exponha diretamente a porta 3000 à internet;
-- se nenhum consumidor da rede local precisar acessar `IP_DO_SERVIDOR:3000`, vincule a publicação Docker somente ao loopback (`127.0.0.1:3000:3000`) antes de ativar o Tunnel;
-- configure o hostname do Tunnel para `http://127.0.0.1:3000`;
+- a porta Docker da API já está vinculada somente ao loopback (`127.0.0.1:3000:3000`);
+- configure o hostname do Tunnel para `http://bimer-api:3000`;
 - proteja `/docs` com Cloudflare Access se a documentação não precisar ser pública;
 - para integrações máquina a máquina atrás do Access, planeje service tokens sem substituir o Bearer JWT próprio da API;
 - não armazene o token do Tunnel no repositório ou no `.env` versionado;
@@ -259,8 +273,9 @@ Transfira os arquivos novos e execute:
 
 ```bash
 cd /opt/bimer-api
-docker compose --project-name api_intermediary build --pull
-docker compose --project-name api_intermediary up -d --force-recreate --wait bimer-api
+docker compose --project-name api_intermediary pull cloudflared
+docker compose --project-name api_intermediary build --pull bimer-api
+docker compose --project-name api_intermediary up -d --force-recreate --wait bimer-api cloudflared
 docker compose --project-name api_intermediary ps
 docker compose --project-name api_intermediary logs --tail=100
 curl -fsS http://127.0.0.1:3000/version | jq

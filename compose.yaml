@@ -14,7 +14,7 @@ services:
       PORT: "3000"
       STATE_DB_PATH: /app/data/integration.db
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     volumes:
       - bimer-state:/app/data
     healthcheck:
@@ -27,6 +27,22 @@ services:
       timeout: 5s
       retries: 3
       start_period: 15s
+    security_opt:
+      - no-new-privileges:true
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: bimer-cloudflared
+    restart: unless-stopped
+    command:
+      - tunnel
+      - --no-autoupdate
+      - run
+      - --token
+      - ${TUNNEL_TOKEN:-}
+    depends_on:
+      bimer-api:
+        condition: service_healthy
     security_opt:
       - no-new-privileges:true
 
