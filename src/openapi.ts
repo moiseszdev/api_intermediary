@@ -5,7 +5,7 @@ const envelopeResponse = (description: string) => ({ description, content: { 'ap
 const standardResponses = (description: string) => ({
   200: envelopeResponse(description),
   400: envelopeResponse('Parâmetro inválido'),
-  401: envelopeResponse('Chave de API ausente ou inválida'),
+  401: envelopeResponse('Token ausente ou inválido'),
   403: envelopeResponse('Escopo não autorizado'),
   404: envelopeResponse('Registro não encontrado'),
   429: envelopeResponse('Limite de requisições excedido'),
@@ -24,10 +24,10 @@ export function createOpenApiSpec(c: Config) {
     },
     tags: [
       { name: 'Clientes' }, { name: 'Pedidos de venda' }, { name: 'Produtos' },
-      { name: 'Preços' }, { name: 'Estoque' }, { name: 'Operação' }
+      { name: 'Preços' }, { name: 'Estoque' }, { name: 'Autenticação' }, { name: 'Operação' }
     ],
     components: {
-      securitySchemes: { ApiKey: { type: 'apiKey', in: 'header', name: 'x-api-key' } },
+      securitySchemes: { BearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' }, ...(c.API_LEGACY_API_KEY_ENABLED ? { LegacyApiKey: { type: 'apiKey', in: 'header', name: 'x-api-key', description: 'Legado; remova após a migração.' } } : {}) },
       schemas: {
         Error: { type: 'object', properties: { mensagem: { type: 'string' }, correlacao: { type: 'string' } }, required: ['mensagem'] },
         Envelope: {
@@ -42,8 +42,10 @@ export function createOpenApiSpec(c: Config) {
         }
       }
     },
-    security: [{ ApiKey: [] }],
+    security: [{ BearerAuth: [] }, ...(c.API_LEGACY_API_KEY_ENABLED ? [{ LegacyApiKey: [] }] : [])],
     paths: {
+      '/auth/login': { post: { tags: ['Autenticação'], summary: 'Autentica o consumidor', security: [], requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['login', 'senha'], properties: { login: { type: 'string' }, senha: { type: 'string', format: 'password' } } } } } }, responses: { 200: { description: 'Tokens emitidos' }, 401: envelopeResponse('Não autorizado'), 429: envelopeResponse('Limite excedido') } } },
+      '/auth/refresh': { post: { tags: ['Autenticação'], summary: 'Rotaciona o refresh token', security: [], requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['refreshToken'], properties: { refreshToken: { type: 'string' } } } } } }, responses: { 200: { description: 'Tokens renovados' }, 401: envelopeResponse('Não autorizado') } } },
       '/api/clientes': { get: { tags: ['Clientes'], summary: 'Consulta cliente por CPF/CNPJ ou código externo', parameters: [
         { name: 'cpfCnpj', in: 'query', schema: { type: 'string', pattern: '^(?:\\d{11}|\\d{14})$' } },
         { name: 'codigoExterno', in: 'query', schema: { type: 'string' } }

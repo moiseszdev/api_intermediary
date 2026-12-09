@@ -6,7 +6,9 @@ import { loadConfig } from '../src/config.ts';
 const config = loadConfig({
   BIMER_BASE_URL: 'https://bimer.test', BIMER_USERNAME: 'u', BIMER_PASSWORD: 'p',
   ERP_SQL_CONNECTION_STRING: 'Server=test;Database=test;User Id=test;Password=test',
-  API_KEYS_SHA256: '0'.repeat(64)
+  API_AUTH_USERNAME: 'usuario', API_AUTH_PASSWORD_HASH: 'argon2-hash-not-used-here',
+  API_JWT_SECRET: 'a-test-secret-with-at-least-32-bytes', API_JWT_ISSUER: 'bimer-api',
+  API_JWT_AUDIENCE: 'api-consumers'
 });
 
 test('OpenAPI publica todas as consultas autorizadas e nenhuma escrita de negócio', () => {
