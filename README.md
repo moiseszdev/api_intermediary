@@ -18,7 +18,7 @@ POST /auth/login HTTP/1.1
 Host: localhost:3000
 Content-Type: application/json
 
-{"login":"usuario","senha":"senha"}
+{"username":"usuario","password":"senha"}
 ```
 
 Use o `accessToken` retornado:
