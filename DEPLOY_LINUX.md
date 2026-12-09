@@ -243,6 +243,24 @@ server {
 
 Se o acesso for somente interno, limite a porta no firewall ao IP ou à sub-rede consumidora.
 
+### Publicação por Cloudflare Tunnel
+
+Para publicar a API sem abrir uma porta de entrada no firewall, execute `cloudflared` no mesmo servidor da aplicação e configure um hostname público apontando para `http://127.0.0.1:3000`. O Tunnel inicia conexões de saída para a Cloudflare; ele não substitui o JWT da API.
+
+Recomendações:
+
+- mantenha `API_LEGACY_API_KEY_ENABLED=false`;
+- mantenha login, refresh e Bearer como autenticação da API;
+- não exponha diretamente a porta 3000 à internet;
+- se nenhum consumidor da rede local precisar acessar `192.0.2.20:3000`, vincule a publicação Docker somente ao loopback (`127.0.0.1:3000:3000`) antes de ativar o Tunnel;
+- configure o hostname do Tunnel para `http://127.0.0.1:3000`;
+- proteja `/docs` com Cloudflare Access se a documentação não precisar ser pública;
+- para integrações máquina a máquina atrás do Access, planeje service tokens sem substituir o Bearer JWT próprio da API;
+- não armazene o token do Tunnel no repositório ou no `.env` versionado;
+- valide `/health/live`, `/auth/login`, `/status` com Bearer e `/auth/refresh` pelo hostname público.
+
+Documentação oficial: [Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/) e [aplicações self-hosted do Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/).
+
 ## 8. Atualização e conferência da versão
 
 Transfira os arquivos novos e execute:

@@ -75,7 +75,7 @@ npm run typecheck
 npm audit --omit=dev
 ```
 
-Resultado esperado da suíte atual: `7` testes aprovados, checagem de tipos sem erros e nenhuma vulnerabilidade conhecida.
+Resultado esperado da suíte atual: `23` testes aprovados, checagem de tipos sem erros e nenhuma vulnerabilidade conhecida.
 
 ## 4. Iniciar a API
 
@@ -177,6 +177,34 @@ Invoke-RestMethod -Uri 'http://localhost:3000/status' -Headers $headers
 Invoke-WebRequest -Uri 'http://localhost:3000/metrics' -Headers $headers | Select-Object -ExpandProperty Content
 Start-Process 'http://localhost:3000/docs'
 ```
+
+### Autenticar e testar pelo Swagger
+
+1. Abra a seção **Autenticação**, no início da página.
+2. Expanda `POST /auth/login` e clique em **Try it out**.
+3. Informe o usuário configurado em `API_AUTH_USERNAME` e a senha original escolhida pelo administrador:
+
+```json
+{
+  "username": "usuario-api",
+  "password": "SENHA_ORIGINAL"
+}
+```
+
+4. Clique em **Execute**. Uma resposta `200` contém `accessToken`, `refreshToken`, `tokenType` e `expiresIn`.
+5. Copie somente o valor de `accessToken`, sem aspas.
+6. Clique em **Authorize**, no topo da página, e cole o token no campo `BearerAuth`. Não acrescente a palavra `Bearer`; o Swagger faz isso automaticamente.
+7. Clique em **Authorize** e depois em **Close**. As rotas protegidas podem então ser executadas com **Try it out**.
+
+Quando o access token expirar, use `POST /auth/refresh`:
+
+```json
+{
+  "refreshToken": "REFRESH_TOKEN_RECEBIDO_NO_LOGIN"
+}
+```
+
+O refresh retorna um novo par de tokens e invalida o refresh anterior. Atualize o `accessToken` pelo botão **Authorize**. Não compartilhe tokens, não os grave em documentação e remova-os de ferramentas de teste ao terminar.
 
 ## 10. Testar sincronização incremental
 
