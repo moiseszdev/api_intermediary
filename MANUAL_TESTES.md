@@ -29,7 +29,7 @@ Não envie nem versione o `.env`. Ele já está ignorado pelo Git.
 
 ## 2. Configurar a autenticação da API intermediária
 
-Configure `API_AUTH_USERNAME`, `API_JWT_ISSUER`, `API_JWT_AUDIENCE` e um `API_JWT_SECRET` aleatório de pelo menos 32 bytes. Gere o hash da senha com Argon2id:
+Configure `API_AUTH_USERNAME`, `API_JWT_ISSUER`, `API_JWT_AUDIENCE` e um `API_JWT_SECRET` aleatório de pelo menos 48 bytes. Gere o hash da senha com Argon2id:
 
 ```powershell
 $apiPassword = Read-Host 'Senha da API' -AsSecureString
@@ -58,7 +58,7 @@ Coloque o valor exibido no `.env`:
 API_KEYS_SHA256=HASH_EXIBIDO_PELO_COMANDO
 ```
 
-Comandos abaixo auxiliam a ver as chaves operacionais
+## Comandos abaixo auxiliam a ver as chaves operacionais
 
 chave_api=$(openssl rand -hex 32)
 hash_api=$(printf '%s' "$chave_api" | sha256sum | cut -d ' ' -f1)
@@ -98,7 +98,7 @@ $apiTestKey = 'troque-por-uma-chave-longa-e-aleatoria'
 ## 5. Testar saúde, login e inicialização
 
 ```powershell
-$tokens = Invoke-RestMethod -Method Post -Uri 'http://localhost:3000/auth/login' -ContentType 'application/json' -Body (@{ login='usuario'; senha='SENHA' } | ConvertTo-Json)
+$tokens = Invoke-RestMethod -Method Post -Uri 'http://localhost:3000/auth/login' -ContentType 'application/json' -Body (@{ username='usuario'; password='SENHA' } | ConvertTo-Json)
 $headers = @{ Authorization = "Bearer $($tokens.accessToken)" }
 $tokens = Invoke-RestMethod -Method Post -Uri 'http://localhost:3000/auth/refresh' -ContentType 'application/json' -Body (@{ refreshToken=$tokens.refreshToken } | ConvertTo-Json)
 $headers = @{ Authorization = "Bearer $($tokens.accessToken)" }
