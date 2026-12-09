@@ -58,7 +58,7 @@ Coloque o valor exibido no `.env`:
 API_KEYS_SHA256=HASH_EXIBIDO_PELO_COMANDO
 ```
 
-Comandos abaixo auxiliam a ver as chaves operacionais
+## Comandos abaixo auxiliam a ver as chaves operacionais
 
 chave_api=$(openssl rand -hex 32)
 hash_api=$(printf '%s' "$chave_api" | sha256sum | cut -d ' ' -f1)
