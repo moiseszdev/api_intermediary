@@ -108,9 +108,15 @@ jobs:
           cd "$DEPLOY_PATH"
 
           test -r .env
+          if ! git diff --quiet || ! git diff --cached --quiet; then
+            echo "O servidor possui alterações locais em arquivos versionados; deploy cancelado."
+            git status --short
+            exit 1
+          fi
+
           git fetch origin main
-          git checkout main
-          git pull --ff-only origin main
+          git cat-file -e "$EXPECTED_COMMIT^{commit}"
+          git checkout --detach "$EXPECTED_COMMIT"
 
           ACTUAL_COMMIT=$(git rev-parse HEAD)
           if [ "$ACTUAL_COMMIT" != "$EXPECTED_COMMIT" ]; then
