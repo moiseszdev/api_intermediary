@@ -2,7 +2,9 @@
 
 Versão planejada: `1.2.0`.
 
-Todas as rotas de negócio exigem `x-api-key`. A API intermediária expõe somente consultas explicitamente autorizadas e nunca encaminha caminhos arbitrários ao Bimer.
+Todas as rotas de negócio exigem `Authorization: Bearer <token>`. Obtenha tokens em `POST /auth/login` e rotacione o refresh token em `POST /auth/refresh`. A API intermediária expõe somente consultas explicitamente autorizadas e nunca encaminha caminhos arbitrários ao Bimer.
+
+`x-api-key` é compatibilidade temporária, desabilitada por padrão e controlada por `API_LEGACY_API_KEY_ENABLED`. Consumidores devem migrar para Bearer.
 
 ## Escopo fixo
 

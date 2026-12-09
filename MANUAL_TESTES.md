@@ -27,7 +27,22 @@ ERP_CODE_TYPE_ID=00A0000002
 
 Não envie nem versione o `.env`. Ele já está ignorado pelo Git.
 
-## 2. Criar a chave da API intermediária
+## 2. Configurar a autenticação da API intermediária
+
+Configure `API_AUTH_USERNAME`, `API_JWT_ISSUER`, `API_JWT_AUDIENCE` e um `API_JWT_SECRET` aleatório de pelo menos 32 bytes. Gere o hash da senha com Argon2id:
+
+```powershell
+$apiPassword = Read-Host 'Senha da API' -AsSecureString
+$env:API_PASSWORD = [System.Net.NetworkCredential]::new('', $apiPassword).Password
+node --input-type=module -e "import argon2 from 'argon2'; console.log(await argon2.hash(process.env.API_PASSWORD,{type:argon2.argon2id}))"
+Remove-Item Env:API_PASSWORD
+```
+
+Salve apenas a saída em `API_AUTH_PASSWORD_HASH`. Use `API_LEGACY_API_KEY_ENABLED=false` normalmente.
+
+### Chave legada (somente durante a migração)
+
+O conteúdo abaixo só é necessário com `API_LEGACY_API_KEY_ENABLED=true` e deve ser removido após os consumidores migrarem para Bearer.
 
 Escolha uma chave forte para os testes:
 
@@ -80,7 +95,16 @@ Mantenha esse terminal aberto. Use outro PowerShell para as chamadas abaixo. Se 
 $apiTestKey = 'troque-por-uma-chave-longa-e-aleatoria'
 ```
 
-## 5. Testar saúde e inicialização
+## 5. Testar saúde, login e inicialização
+
+```powershell
+$tokens = Invoke-RestMethod -Method Post -Uri 'http://localhost:3000/auth/login' -ContentType 'application/json' -Body (@{ login='usuario'; senha='SENHA' } | ConvertTo-Json)
+$headers = @{ Authorization = "Bearer $($tokens.accessToken)" }
+$tokens = Invoke-RestMethod -Method Post -Uri 'http://localhost:3000/auth/refresh' -ContentType 'application/json' -Body (@{ refreshToken=$tokens.refreshToken } | ConvertTo-Json)
+$headers = @{ Authorization = "Bearer $($tokens.accessToken)" }
+```
+
+O refresh anterior deve retornar 401 se reutilizado. As sessões ficam no SQLite persistente; múltiplas réplicas exigirão armazenamento transacional compartilhado.
 
 ```powershell
 Invoke-RestMethod 'http://localhost:3000/health/live'
@@ -94,7 +118,6 @@ Invoke-RestMethod 'http://localhost:3000/health/ready'
 Troque o identificador por um produto existente na homologação:
 
 ```powershell
-$headers = @{ 'x-api-key' = $apiTestKey }
 $response = Invoke-RestMethod `
   -Uri 'http://localhost:3000/api/produtos/00A0000001' `
   -Headers $headers
@@ -204,7 +227,7 @@ Se os passos 4 e 5 não incrementarem a versão, será necessário validar Chang
 
 ## Problemas comuns
 
-- `401 Não autorizado`: o texto enviado em `x-api-key` não corresponde ao SHA-256 de `API_KEYS_SHA256`.
+- `401 Não autorizado`: faça novo login ou refresh e confira issuer/audience/segredo. No modo legado, confira `API_KEYS_SHA256`.
 - erro de configuração ao iniciar: alguma variável obrigatória está vazia ou a URL não é válida.
 - falha de certificado: instale/confie na cadeia correta; não desative validação em produção.
 - erro SQL: confira conectividade, nome da base e permissão `SELECT` nas tabelas utilizadas.
