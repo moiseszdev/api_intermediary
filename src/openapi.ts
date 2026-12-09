@@ -23,8 +23,8 @@ export function createOpenApiSpec(c: Config) {
       description: `API de leitura restrita. Empresa ${c.PARTNER_COMPANY_CODE}; tabela ${c.PRICE_TABLE_CODE} (${c.PRICE_TABLE_ID}); setor ${c.STOCK_SECTOR_IDS}.`
     },
     tags: [
-      { name: 'Clientes' }, { name: 'Pedidos de venda' }, { name: 'Produtos' },
-      { name: 'Preços' }, { name: 'Estoque' }, { name: 'Autenticação' }, { name: 'Operação' }
+      { name: 'Autenticação' }, { name: 'Clientes' }, { name: 'Pedidos de venda' },
+      { name: 'Produtos' }, { name: 'Preços' }, { name: 'Estoque' }, { name: 'Operação' }
     ],
     components: {
       securitySchemes: { BearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' }, ...(c.API_LEGACY_API_KEY_ENABLED ? { LegacyApiKey: { type: 'apiKey', in: 'header', name: 'x-api-key', description: 'Legado; remova após a migração.' } } : {}) },
