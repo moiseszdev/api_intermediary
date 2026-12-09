@@ -74,44 +74,63 @@ jobs:
     environment: production
 
     steps:
-      - name: Baixar o código aprovado
-        uses: actions/checkout@v4
-
-      - name: Carregar configuração de produção
+      - name: Configurar acesso SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
         run: |
-          test -r /home/moises/bimer-api-production/.env
-          ln -sfn /home/moises/bimer-api-production/.env .env
+          set -euo pipefail
+          install -d -m 700 "$HOME/.ssh"
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$HOME/.ssh/bimer_deploy"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/bimer_deploy" "$HOME/.ssh/known_hosts"
 
-      - name: Migrar container legado do Compose
+      - name: Atualizar produção remotamente
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          EXPECTED_COMMIT: ${{ github.sha }}
         run: |
-          if docker container inspect bimer-api >/dev/null 2>&1; then
-            current_project=$(docker container inspect \
-              --format '{{ index .Config.Labels "com.docker.compose.project" }}' \
-              bimer-api)
-            if [ "$current_project" != "api_intermediary" ]; then
-              echo "Removendo container legado do projeto: ${current_project:-sem-label}"
-              docker container rm --force bimer-api
-            fi
+          set -euo pipefail
+          ssh \
+            -i "$HOME/.ssh/bimer_deploy" \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            -p "$DEPLOY_PORT" \
+            "$DEPLOY_USER@$DEPLOY_HOST" \
+            bash -s -- "$DEPLOY_PATH" "$EXPECTED_COMMIT" <<'REMOTE'
+          set -euo pipefail
+
+          DEPLOY_PATH="$1"
+          EXPECTED_COMMIT="$2"
+          cd "$DEPLOY_PATH"
+
+          test -r .env
+          git fetch origin main
+          git checkout main
+          git pull --ff-only origin main
+
+          ACTUAL_COMMIT=$(git rev-parse HEAD)
+          if [ "$ACTUAL_COMMIT" != "$EXPECTED_COMMIT" ]; then
+            echo "Revisão incorreta: esperado=$EXPECTED_COMMIT atual=$ACTUAL_COMMIT"
+            exit 1
           fi
 
-      - name: Construir e atualizar produção
-        run: |
           export APP_VERSION=$(node -p "require('./package.json').version")
-          export GIT_COMMIT="${{ github.sha }}"
+          export GIT_COMMIT="$ACTUAL_COMMIT"
           export BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-          docker compose --project-name api_intermediary build --pull
-          docker compose --project-name api_intermediary up -d --remove-orphans --wait bimer-api
 
-      - name: Validar saúde da aplicação
-        run: |
-          for attempt in {1..12}; do
-            if curl -fsS http://127.0.0.1:3000/health/live; then
-              exit 0
-            fi
-            sleep 5
-          done
-          docker compose --project-name api_intermediary logs --tail=100
-          exit 1
+          docker compose --project-name api_intermediary config --quiet
+          docker compose --project-name api_intermediary build --pull bimer-api
+          docker compose --project-name api_intermediary \
+            up -d --force-recreate --remove-orphans --wait bimer-api
 
-      - name: Registrar versão implantada
-        run: curl -fsS http://127.0.0.1:3000/version
+          curl -fsS http://127.0.0.1:3000/health/live
+          curl -fsS http://127.0.0.1:3000/version
+          REMOTE
+
+      - name: Remover chave temporária
+        if: always()
+        run: rm -f "$HOME/.ssh/bimer_deploy"
