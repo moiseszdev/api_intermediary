@@ -24,7 +24,7 @@ PORT=3000
 BIMER_BASE_URL=https://servidor-bimer
 BIMER_USERNAME=usuario
 BIMER_PASSWORD=senha
-ERP_SQL_CONNECTION_STRING=Server=192.168.1.165;Database=BASE;User Id=USUARIO;Password=SENHA;Encrypt=true;TrustServerCertificate=true
+ERP_SQL_CONNECTION_STRING=Server=ip_servidor;Database=BASE;User Id=USUARIO;Password=SENHA;Encrypt=true;TrustServerCertificate=true
 ERP_CODE_TYPE_ID=00A0000002
 STOCK_COMPANY_CODES=1
 STOCK_SECTOR_IDS=00A0000008
@@ -81,15 +81,16 @@ Entre na pasta que contém o `.env`:
 cd /opt/bimer-api/api_intermediary
 ```
 
-Gere uma chave aleatória e o respectivo SHA-256:
+Defina a chave legada em um gerenciador de senhas e informe-a de forma oculta para calcular o respectivo SHA-256:
 
 ```bash
-chave_api=$(openssl rand -hex 32)
-hash_api=$(printf '%s' "$chave_api" | sha256sum | cut -d ' ' -f1)
-printf 'Chave para o Swagger: %s\nAPI_KEYS_SHA256=%s\n' "$chave_api" "$hash_api"
+read -s -p 'Chave legada da API: ' API_KEY
+echo
+API_KEYS_SHA256=$(printf '%s' "$API_KEY" | sha256sum | cut -d ' ' -f1)
+printf 'API_KEYS_SHA256=%s\n' "$API_KEYS_SHA256"
 ```
 
-- Guarde a **chave para o Swagger** em um cofre de senhas. Ela será enviada no header `x-api-key`.
+- Guarde a chave original somente em um cofre de senhas. Ela será enviada no header `x-api-key`.
 - Coloque somente o valor de `API_KEYS_SHA256` no `.env`.
 - O hash não permite recuperar a chave original. Se ela for perdida, gere outra e substitua o hash.
 - Não envie a chave original por e-mail, chat ou repositório Git.
@@ -106,18 +107,10 @@ Exemplo:
 API_KEYS_SHA256=HASH_GERADO_NO_COMANDO_ANTERIOR
 ```
 
-Enquanto a sessão atual do terminal estiver aberta, veja novamente a chave original e o hash calculado:
+Confira o hash salvo sem imprimir seu valor:
 
 ```bash
-printf 'Chave original: %s\n' "$chave_api"
-printf 'Hash calculado: %s\n' "$hash_api"
-```
-
-Confira o hash salvo no arquivo e o hash carregado no container:
-
-```bash
-grep '^API_KEYS_SHA256=' .env
-docker compose --project-name api_intermediary exec bimer-api printenv API_KEYS_SHA256
+grep -q "^API_KEYS_SHA256=${API_KEYS_SHA256}$" .env && echo 'Hash legado configurado'
 ```
 
 Depois de alterar o `.env`, recrie o container; `docker compose restart` não recarrega variáveis:
@@ -129,21 +122,20 @@ docker compose --project-name api_intermediary up -d --force-recreate --wait bim
 Teste usando a chave original, nunca o hash:
 
 ```bash
-API_KEY=$chave_api
 curl -fsS -H "x-api-key: $API_KEY" http://127.0.0.1:3000/status | jq
 ```
 
 Quando terminar e depois de guardar a chave com segurança:
 
 ```bash
-unset chave_api hash_api API_KEY
+unset API_KEY API_KEYS_SHA256
 ```
 
 ## 3. Validar a rede
 
 ```bash
 getent hosts servidor-bimer
-timeout 5 bash -c '</dev/tcp/192.168.1.165/1433' && echo 'SQL acessível'
+timeout 5 bash -c '</dev/tcp/ip_servidor/1433' && echo 'SQL acessível'
 ```
 
 Se o Bimer ou SQL Server estiverem em outra rede, corrija rota, VPN e firewall antes de iniciar.
@@ -252,7 +244,7 @@ Recomendações:
 - mantenha `API_LEGACY_API_KEY_ENABLED=false`;
 - mantenha login, refresh e Bearer como autenticação da API;
 - não exponha diretamente a porta 3000 à internet;
-- se nenhum consumidor da rede local precisar acessar `192.168.1.103:3000`, vincule a publicação Docker somente ao loopback (`127.0.0.1:3000:3000`) antes de ativar o Tunnel;
+- se nenhum consumidor da rede local precisar acessar `IP_DO_SERVIDOR:3000`, vincule a publicação Docker somente ao loopback (`127.0.0.1:3000:3000`) antes de ativar o Tunnel;
 - configure o hostname do Tunnel para `http://127.0.0.1:3000`;
 - proteja `/docs` com Cloudflare Access se a documentação não precisar ser pública;
 - para integrações máquina a máquina atrás do Access, planeje service tokens sem substituir o Bearer JWT próprio da API;
